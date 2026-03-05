@@ -1,0 +1,648 @@
+> # ============================================================
+> #   Análisis estadístico - Práctica 2
+> #   Santiago Caballero Rosas
+> #   Ejercicio aeróbico corto e intenso
+> #   n = 6 sujetos, medidas repetidas en 6 tiempos
+> #
+> #   Tiempos: -1 = reposo basal
+> #             0 = post-ejercicio inmediato
+> #             5, 10, 15, 20 = recuperación (min)
+> #
+> #   Variables: Temp (°C), Ps (mmHg), Pd (mmHg), O2 (%), FC (BPM)
+> # ============================================================
+> 
+> 
+> # --- paquetes -----------------------------------------------
+> # install.packages(c("tidyverse", "rstatix"))
+> 
+> library(tidyverse)
+> library(rstatix)
+> 
+> # Todas las funciones dplyr se llaman con dplyr:: explícito
+> # para evitar cualquier conflicto de namespace con rstatix u otros
+> 
+> 
+> # ============================================================
+> # 1.  DATOS
+> # ============================================================
+> 
+> df <- tibble(
++   ID        = rep(c("VI.M","V2.M","V3.M","VI.F","V2.F","V3.F"), each = 6),
++   Sexo      = rep(c("Masculino","Masculino","Masculino",
++                     "Femenino","Femenino","Femenino"), each = 6),
++   Fuma      = rep(c("Si","No","No","No","No","Si"), each = 6),
++   Ejercicio = rep(c("No","No","Si","No","Si","Si"), each = 6),
++   Tipo_ej   = rep(c(NA, NA, "Hipertrofico", NA, "Aerobico", "Hipertrofico"), each = 6),
++   Tiempo    = rep(c(-1L, 0L, 5L, 10L, 15L, 20L), times = 6),
++   Temp      = c(36.6, 37.0, 37.0, 37.0, 36.6, 36.5,
++                 35.9, 36.6, 36.5, 36.6, 36.6, 36.6,
++                 36.6, 36.6, 36.6, 35.9, 35.8, 35.8,
++                 37.0, 36.6, 36.6, 36.6, 36.6, 36.6,
++                 37.0, 36.4, 36.5, 36.6, 36.6, 36.1,
++                 36.6, 36.6, 36.4, 36.5, 36.5, 36.6),
++   Ps        = c(134L, 150L, 141L, 131L, 155L, 153L,
++                 145L, 161L, 155L, 148L, 127L, 123L,
++                 120L, 153L, 124L, 148L, 104L, 107L,
++                 115L, 134L, 116L,  97L, 111L, 120L,
++                 112L, 150L, 115L, 108L, 103L, 136L,
++                 143L, 152L, 144L, 138L, 121L, 128L),
++   Pd        = c( 91L,  78L,  78L,  78L,  89L,  91L,
++                  90L,  98L, 100L,  96L,  86L,  87L,
++                  75L,  80L,  71L,  68L,  56L,  65L,
++                  82L,  81L,  79L,  67L,  85L,  86L,
++                  82L,  65L,  65L,  64L,  89L,  92L,
++                  102L, 101L,  84L,  85L,  89L,  83L),
++   O2        = c( 96L,  90L,  90L,  92L,  95L,  95L,
++                  95L,  81L,  91L,  93L,  91L,  94L,
++                  93L,  92L,  93L,  89L,  92L,  92L,
++                  96L,  83L,  93L,  91L,  93L,  97L,
++                  95L,  95L,  94L,  94L,  97L,  92L,
++                  95L,  92L,  95L,  96L,  95L,  96L),
++   FC        = c( 84L, 152L, 150L, 126L, 127L, 128L,
++                  92L, 146L, 119L, 122L, 107L, 139L,
++                  91L, 119L,  97L, 104L, 100L, 105L,
++                  73L, 176L,  94L,  95L, 106L, 106L,
++                  83L, 125L,  98L, 103L, 102L, 105L,
++                  81L, 114L, 104L,  92L,  93L,  94L)
++ )
+> 
+> df <- dplyr::mutate(df,
++                     ID        = factor(ID),
++                     Sexo      = factor(Sexo),
++                     Fuma      = factor(Fuma,      levels = c("No","Si")),
++                     Ejercicio = factor(Ejercicio, levels = c("No","Si")),
++                     Tipo_ej   = factor(Tipo_ej),
++                     Tiempo_f  = factor(Tiempo, levels = c(-1, 0, 5, 10, 15, 20))
++ )
+> 
+> 
+> # ============================================================
+> # 2.  DELTAS  (ΔX = X(t) – X_reposo)
+> # ============================================================
+> 
+> df <- dplyr::ungroup(
++   dplyr::mutate(
++     dplyr::group_by(df, ID),
++     dTemp = Temp - Temp[Tiempo == -1],
++     dPs   = Ps   - Ps[Tiempo   == -1],
++     dPd   = Pd   - Pd[Tiempo   == -1],
++     dO2   = O2   - O2[Tiempo   == -1],
++     dFC   = FC   - FC[Tiempo   == -1]
++   )
++ )
+> 
+> vars_orig  <- c("Temp","Ps","Pd","O2","FC")
+> vars_delta <- c("dTemp","dPs","dPd","dO2","dFC")
+> 
+> 
+> # ============================================================
+> # 3.  DESCRIPTIVA
+> # ============================================================
+> 
+> desc_general <- dplyr::summarise(
++   dplyr::group_by(df, Tiempo),
++   across(all_of(vars_orig),
++          list(media = ~round(mean(.), 2),
++               DE    = ~round(sd(.), 2),
++               med   = ~round(median(.), 2),
++               min   = ~min(.),
++               max   = ~max(.)),
++          .names = "{.col}_{.fn}"),
++   .groups = "drop"
++ )
+> 
+> desc_sexo <- dplyr::summarise(
++   dplyr::group_by(df, Sexo, Tiempo),
++   across(all_of(vars_orig),
++          list(media = ~round(mean(.), 2),
++               DE    = ~round(sd(.), 2)),
++          .names = "{.col}_{.fn}"),
++   .groups = "drop"
++ )
+> 
+> desc_deltas <- dplyr::summarise(
++   dplyr::group_by(
++     dplyr::filter(df, Tiempo != -1),
++     Tiempo),
++   across(all_of(vars_delta),
++          list(media = ~round(mean(.), 2),
++               DE    = ~round(sd(.), 2)),
++          .names = "{.col}_{.fn}"),
++   .groups = "drop"
++ )
+> 
+> 
+> # ============================================================
+> # 4.  SHAPIRO-WILK
+> # ============================================================
+> 
+> sw_res <- dplyr::summarise(
++   dplyr::group_by(df, Tiempo),
++   across(all_of(vars_orig),
++          list(W = ~shapiro.test(.)$statistic,
++               p = ~shapiro.test(.)$p.value),
++          .names = "{.col}_{.fn}"),
++   .groups = "drop"
++ )
+> 
+> sw_tabla <- dplyr::bind_rows(lapply(vars_orig, function(v) {
++   tmp <- dplyr::select(sw_res, Tiempo,
++                        W = paste0(v, "_W"),
++                        p = paste0(v, "_p"))
++   dplyr::mutate(tmp,
++                 Variable = v,
++                 W        = round(W, 4),
++                 p        = round(p, 4),
++                 Normal   = ifelse(p > 0.05, "Si", "No*")
++   )[, c("Variable","Tiempo","W","p","Normal")]
++ }))
+> 
+> 
+> # ============================================================
+> # 5.  FRIEDMAN
+> # ============================================================
+> 
+> friedman_res <- dplyr::bind_rows(lapply(vars_orig, function(v) {
++   tmp <- dplyr::select(df, ID, Tiempo_f, value = all_of(v))
++   res <- rstatix::friedman_test(data = tmp, formula = value ~ Tiempo_f | ID)
++   tibble(
++     Variable = v,
++     chi2     = round(res$statistic, 3),
++     df       = res$df,
++     p        = round(res$p, 4),
++     sig      = ifelse(res$p < 0.001, "***",
++                       ifelse(res$p < 0.01, "**",
++                              ifelse(res$p < 0.05, "*", "ns")))
++   )
++ }))
+> 
+> 
+> # ============================================================
+> # 6.  POST-HOC DUNN + HOLM
+> # ============================================================
+> 
+> dunn_res <- dplyr::bind_rows(lapply(vars_orig, function(v) {
++   tmp <- dplyr::select(df, ID, Tiempo_f, value = all_of(v))
++   ph  <- rstatix::dunn_test(data = tmp,
++                             formula = value ~ Tiempo_f,
++                             p.adjust.method = "holm")
++   dplyr::mutate(
++     dplyr::select(ph, group1, group2, statistic, p, p.adj, p.adj.signif),
++     Variable = v, .before = 1
++   )
++ }))
+> 
+> 
+> # ============================================================
+> # 7.  WILCOXON PAREADO: reposo (t=-1) vs post-ejercicio (t=0)
+> # ============================================================
+> 
+> wilcox_reposo_post <- dplyr::bind_rows(lapply(vars_orig, function(v) {
++   x <- dplyr::pull(dplyr::arrange(dplyr::filter(df, Tiempo == -1), ID), all_of(v))
++   y <- dplyr::pull(dplyr::arrange(dplyr::filter(df, Tiempo ==  0), ID), all_of(v))
++   res <- stats::wilcox.test(x, y,
++                             paired      = TRUE,
++                             exact       = TRUE,
++                             alternative = "two.sided",
++                             conf.int    = TRUE,
++                             conf.level  = 0.95)
++   tibble(
++     Variable = v,
++     V        = res$statistic,
++     p        = round(res$p.value, 4),
++     sig      = ifelse(res$p.value < 0.001, "***",
++                       ifelse(res$p.value < 0.01, "**",
++                              ifelse(res$p.value < 0.05, "*", "ns"))),
++     IC_inf   = round(res$conf.int[1], 2),
++     IC_sup   = round(res$conf.int[2], 2)
++   )
++ }))
+Hubo 14 avisos (use warnings() para verlos)
+> 
+> 
+> # ============================================================
+> # 8.  RECUPERACIÓN: t=0 vs t=5,10,15,20  (Wilcoxon + Bonferroni)
+> # ============================================================
+> 
+> tiempos_rec <- c(5L, 10L, 15L, 20L)
+> m_bon       <- length(tiempos_rec)
+> 
+> wilcox_rec <- dplyr::bind_rows(lapply(vars_orig, function(v) {
++   base <- dplyr::pull(dplyr::arrange(dplyr::filter(df, Tiempo == 0), ID), all_of(v))
++   dplyr::bind_rows(lapply(tiempos_rec, function(t) {
++     comp <- dplyr::pull(dplyr::arrange(dplyr::filter(df, Tiempo == t), ID), all_of(v))
++     res  <- tryCatch(
++       stats::wilcox.test(base, comp, paired = TRUE, exact = TRUE,
++                          alternative = "two.sided"),
++       warning = function(w) suppressWarnings(
++         stats::wilcox.test(base, comp, paired = TRUE, exact = FALSE,
++                            correct = TRUE, alternative = "two.sided"))
++     )
++     p_adj <- min(res$p.value * m_bon, 1)
++     tibble(
++       Variable = v,
++       t_comp   = t,
++       V        = res$statistic,
++       p        = round(res$p.value, 4),
++       p_adj    = round(p_adj, 4),
++       sig      = ifelse(p_adj < 0.001, "***",
++                         ifelse(p_adj < 0.01, "**",
++                                ifelse(p_adj < 0.05, "*", "ns")))
++     )
++   }))
++ }))
+> 
+> 
+> # ============================================================
+> # 9.  MANN-WHITNEY POR SEXO
+> # ============================================================
+> 
+> mw_sexo <- dplyr::bind_rows(lapply(vars_orig, function(v) {
++   dplyr::bind_rows(lapply(c(-1L, 0L, 5L, 10L, 15L, 20L), function(t) {
++     masc <- dplyr::pull(dplyr::filter(df, Tiempo == t, Sexo == "Masculino"), all_of(v))
++     fem  <- dplyr::pull(dplyr::filter(df, Tiempo == t, Sexo == "Femenino"),  all_of(v))
++     res  <- stats::wilcox.test(masc, fem, paired = FALSE,
++                                exact = TRUE, alternative = "two.sided")
++     tibble(
++       Variable = v,
++       Tiempo   = t,
++       U        = res$statistic,
++       p        = round(res$p.value, 4),
++       sig      = ifelse(res$p.value < 0.05, "*", "ns")
++     )
++   }))
++ }))
+Hubo 16 avisos (use warnings() para verlos)
+> 
+> 
+> # ============================================================
+> # 10. CORRELACIONES DE SPEARMAN
+> # ============================================================
+> 
+> cor_todos <- cor(df[, vars_orig], method = "spearman", use = "complete.obs")
+> 
+> cor_t0 <- cor(
++   dplyr::select(dplyr::filter(df, Tiempo == 0), all_of(vars_orig)),
++   method = "spearman", use = "complete.obs"
++ )
+> 
+> cor_pval <- outer(vars_orig, vars_orig, FUN = Vectorize(function(a, b) {
++   stats::cor.test(df[[a]], df[[b]], method = "spearman", exact = FALSE)$p.value
++ }))
+> rownames(cor_pval) <- vars_orig
+> colnames(cor_pval) <- vars_orig
+> 
+> 
+> # ============================================================
+> # 11. MAGNITUD DEL EFECTO  (r de Wilcoxon, reposo vs t=0)
+> # ============================================================
+> 
+> N_obs <- 12L
+> 
+> efecto <- dplyr::bind_rows(lapply(vars_orig, function(v) {
++   x <- dplyr::pull(dplyr::arrange(dplyr::filter(df, Tiempo == -1), ID), all_of(v))
++   y <- dplyr::pull(dplyr::arrange(dplyr::filter(df, Tiempo ==  0), ID), all_of(v))
++   res <- suppressWarnings(
++     stats::wilcox.test(x, y, paired = TRUE, exact = FALSE,
++                        correct = TRUE, alternative = "two.sided")
++   )
++   Z    <- qnorm(res$p.value / 2)
++   r_ef <- abs(Z) / sqrt(N_obs)
++   tibble(
++     Variable = v,
++     Z        = round(Z, 3),
++     r        = round(r_ef, 3),
++     magnitud = ifelse(r_ef >= 0.5, "grande",
++                       ifelse(r_ef >= 0.3, "mediano",
++                              ifelse(r_ef >= 0.1, "pequeno", "trivial")))
++   )
++ }))
+> 
+> 
+> # ============================================================
+> # RESULTADOS
+> # ============================================================
+> 
+> cat("\n=== 3. DESCRIPTIVA GENERAL POR TIEMPO ===\n")
+
+=== 3. DESCRIPTIVA GENERAL POR TIEMPO ===
+> print(as.data.frame(desc_general))
+  Tiempo Temp_media Temp_DE Temp_med Temp_min Temp_max Ps_media Ps_DE Ps_med Ps_min
+1     -1      36.62    0.40    36.60     35.9     37.0   128.17 14.41  127.0    112
+2      0      36.63    0.20    36.60     36.4     37.0   150.00  8.83  151.0    134
+3      5      36.60    0.21    36.55     36.4     37.0   132.50 16.50  132.5    115
+4     10      36.53    0.36    36.60     35.9     37.0   128.33 21.30  134.5     97
+5     15      36.45    0.32    36.60     35.8     36.6   120.17 19.50  116.0    103
+6     20      36.37    0.34    36.55     35.8     36.6   127.83 15.61  125.5    107
+  Ps_max Pd_media Pd_DE Pd_med Pd_min Pd_max O2_media O2_DE O2_med O2_min O2_max
+1    145    87.00  9.42   86.0     75    102    95.00  1.10   95.0     93     96
+2    161    83.83 13.47   80.5     65    101    88.83  5.56   91.0     81     95
+3    155    79.50 12.05   78.5     65    100    92.67  1.86   93.0     90     95
+4    148    76.33 12.44   73.0     64     96    92.50  2.43   92.5     89     96
+5    155    82.33 13.02   87.5     56     89    93.83  2.23   94.0     91     97
+6    153    84.00  9.88   86.5     65     92    94.33  2.07   94.5     92     97
+  FC_media FC_DE FC_med FC_min FC_max
+1    84.00  6.99   83.5     73     92
+2   138.67 23.70  135.5    114    176
+3   110.33 21.38  101.0     94    150
+4   107.00 14.00  103.5     92    126
+5   105.83 11.51  104.0     93    127
+6   112.83 16.96  105.5     94    139
+> 
+> cat("\n=== 3b. DESCRIPTIVA POR SEXO Y TIEMPO ===\n")
+
+=== 3b. DESCRIPTIVA POR SEXO Y TIEMPO ===
+> print(as.data.frame(desc_sexo))
+        Sexo Tiempo Temp_media Temp_DE Ps_media Ps_DE Pd_media Pd_DE O2_media O2_DE
+1   Femenino     -1      36.87    0.23   123.33 17.10    88.67 11.55    95.33  0.58
+2   Femenino      0      36.53    0.12   145.33  9.87    82.33 18.04    90.00  6.24
+3   Femenino      5      36.50    0.10   125.00 16.46    76.00  9.85    94.00  1.00
+4   Femenino     10      36.57    0.06   114.33 21.22    72.00 11.36    93.67  2.52
+5   Femenino     15      36.57    0.06   111.67  9.02    87.67  2.31    95.00  2.00
+6   Femenino     20      36.43    0.29   128.00  8.00    87.00  4.58    95.00  2.65
+7  Masculino     -1      36.37    0.40   133.00 12.53    85.33  8.96    94.67  1.53
+8  Masculino      0      36.73    0.23   154.67  5.69    85.33 11.02    87.67  5.86
+9  Masculino      5      36.70    0.26   140.00 15.52    83.00 15.13    91.33  1.53
+10 Masculino     10      36.50    0.56   142.33  9.81    80.67 14.19    91.33  2.08
+11 Masculino     15      36.33    0.46   128.67 25.54    77.00 18.25    92.67  2.08
+12 Masculino     20      36.30    0.44   127.67 23.35    81.00 14.00    93.67  1.53
+   FC_media FC_DE
+1     79.00  5.29
+2    138.33 33.08
+3     98.67  5.03
+4     96.67  5.69
+5    100.33  6.66
+6    101.67  6.66
+7     89.00  4.36
+8    139.00 17.58
+9    122.00 26.63
+10   117.33 11.72
+11   111.33 14.01
+12   124.00 17.35
+> 
+> cat("\n=== 3c. DESCRIPTIVA DE DELTAS (excluye reposo) ===\n")
+
+=== 3c. DESCRIPTIVA DE DELTAS (excluye reposo) ===
+> print(as.data.frame(desc_deltas))
+  Tiempo dTemp_media dTemp_DE dPs_media dPs_DE dPd_media dPd_DE dO2_media dO2_DE
+1      0        0.02     0.48     21.83  11.20     -3.17   9.89     -6.17   6.05
+2      5       -0.02     0.44      4.33   3.56     -7.50  10.67     -2.33   2.42
+3     10       -0.08     0.53      0.17  15.28    -10.67   9.05     -2.50   2.26
+4     15       -0.17     0.51     -8.00  15.61     -4.67   9.77     -1.17   2.14
+5     20       -0.25     0.59     -0.33  19.18     -3.00  10.32     -0.67   1.51
+  dFC_media dFC_DE
+1     54.67  27.77
+2     26.33  20.76
+3     23.00  11.52
+4     21.83  13.33
+5     28.83  14.80
+> 
+> cat("\n=== 4. SHAPIRO-WILK ===\n")
+
+=== 4. SHAPIRO-WILK ===
+> print(as.data.frame(sw_tabla))
+   Variable Tiempo      W      p Normal
+1      Temp     -1 0.8309 0.1095     Si
+2      Temp      0 0.7698 0.0309    No*
+3      Temp      5 0.8121 0.0753     Si
+4      Temp     10 0.8538 0.1688     Si
+5      Temp     15 0.5714 0.0002    No*
+6      Temp     20 0.7680 0.0297    No*
+7        Ps     -1 0.8846 0.2907     Si
+8        Ps      0 0.8661 0.2111     Si
+9        Ps      5 0.9038 0.3970     Si
+10       Ps     10 0.8780 0.2601     Si
+11       Ps     15 0.8746 0.2452     Si
+12       Ps     20 0.9771 0.9361     Si
+13       Pd     -1 0.9551 0.7812     Si
+14       Pd      0 0.9178 0.4897     Si
+15       Pd      5 0.9492 0.7335     Si
+16       Pd     10 0.9088 0.4285     Si
+17       Pd     15 0.6031 0.0005    No*
+18       Pd     20 0.7948 0.0527     Si
+19       O2     -1 0.8137 0.0778     Si
+20       O2      0 0.8848 0.2918     Si
+21       O2      5 0.9496 0.7368     Si
+22       O2     10 0.9999 1.0000     Si
+23       O2     15 0.9576 0.8009     Si
+24       O2     20 0.9182 0.4928     Si
+25       FC     -1 0.9359 0.6266     Si
+26       FC      0 0.9258 0.5482     Si
+27       FC      5 0.7983 0.0567     Si
+28       FC     10 0.8897 0.3168     Si
+29       FC     15 0.8820 0.2784     Si
+30       FC     20 0.8748 0.2461     Si
+> 
+> cat("\n=== 5. FRIEDMAN ===\n")
+
+=== 5. FRIEDMAN ===
+> print(as.data.frame(friedman_res))
+  Variable   chi2 df      p sig
+1     Temp  4.268  5 0.5115  ns
+2       Ps 13.524  5 0.0189   *
+3       Pd  5.245  5 0.3867  ns
+4       O2 10.077  5 0.0731  ns
+5       FC 24.234  5 0.0002 ***
+> 
+> cat("\n=== 6. POST-HOC DUNN + HOLM ===\n")
+
+=== 6. POST-HOC DUNN + HOLM ===
+> print(as.data.frame(dunn_res))
+   Variable group1 group2   statistic            p        p.adj p.adj.signif
+1      Temp     -1      0 -0.26782868 7.888312e-01 1.0000000000           ns
+2      Temp     -1      5 -0.98203848 3.260809e-01 1.0000000000           ns
+3      Temp     -1     10 -0.71420980 4.750975e-01 1.0000000000           ns
+4      Temp     -1     15 -1.13083219 2.581257e-01 1.0000000000           ns
+5      Temp     -1     20 -1.63673080 1.016867e-01 1.0000000000           ns
+6      Temp      0      5 -0.71420980 4.750975e-01 1.0000000000           ns
+7      Temp      0     10 -0.44638113 6.553220e-01 1.0000000000           ns
+8      Temp      0     15 -0.86300351 3.881355e-01 1.0000000000           ns
+9      Temp      0     20 -1.36890212 1.710299e-01 1.0000000000           ns
+10     Temp      5     10  0.26782868 7.888312e-01 1.0000000000           ns
+11     Temp      5     15 -0.14879371 8.817164e-01 1.0000000000           ns
+12     Temp      5     20 -0.65469232 5.126659e-01 1.0000000000           ns
+13     Temp     10     15 -0.41662239 6.769546e-01 1.0000000000           ns
+14     Temp     10     20 -0.92252100 3.562569e-01 1.0000000000           ns
+15     Temp     15     20 -0.50589861 6.129278e-01 1.0000000000           ns
+16       Ps     -1      0  2.23409282 2.547697e-02 0.3566775297           ns
+17       Ps     -1      5  0.53453755 5.929697e-01 1.0000000000           ns
+18       Ps     -1     10  0.12335482 9.018261e-01 1.0000000000           ns
+19       Ps     -1     15 -0.60306800 5.464635e-01 1.0000000000           ns
+20       Ps     -1     20  0.09594264 9.235661e-01 1.0000000000           ns
+21       Ps      0      5 -1.69955527 8.921461e-02 0.9813607033           ns
+22       Ps      0     10 -2.11073800 3.479484e-02 0.4225592296           ns
+23       Ps      0     15 -2.83716082 4.551668e-03 0.0682750190           ns
+24       Ps      0     20 -2.13815018 3.250456e-02 0.4225592296           ns
+25       Ps      5     10 -0.41118273 6.809386e-01 1.0000000000           ns
+26       Ps      5     15 -1.13760555 2.552852e-01 1.0000000000           ns
+27       Ps      5     20 -0.43859491 6.609551e-01 1.0000000000           ns
+28       Ps     10     15 -0.72642282 4.675796e-01 1.0000000000           ns
+29       Ps     10     20 -0.02741218 9.781310e-01 1.0000000000           ns
+30       Ps     15     20  0.69901064 4.845454e-01 1.0000000000           ns
+31       Pd     -1      0 -0.64456002 5.192124e-01 1.0000000000           ns
+32       Pd     -1      5 -1.27540599 2.021656e-01 1.0000000000           ns
+33       Pd     -1     10 -1.56340089 1.179583e-01 1.0000000000           ns
+34       Pd     -1     15 -0.37027916 7.111745e-01 1.0000000000           ns
+35       Pd     -1     20 -0.17828256 8.585011e-01 1.0000000000           ns
+36       Pd      0      5 -0.63084597 5.281412e-01 1.0000000000           ns
+37       Pd      0     10 -0.91884087 3.581788e-01 1.0000000000           ns
+38       Pd      0     15  0.27428086 7.838688e-01 1.0000000000           ns
+39       Pd      0     20  0.46627746 6.410169e-01 1.0000000000           ns
+40       Pd      5     10 -0.28799490 7.733506e-01 1.0000000000           ns
+41       Pd      5     15  0.90512683 3.653982e-01 1.0000000000           ns
+42       Pd      5     20  1.09712343 2.725874e-01 1.0000000000           ns
+43       Pd     10     15  1.19312173 2.328217e-01 1.0000000000           ns
+44       Pd     10     20  1.38511833 1.660163e-01 1.0000000000           ns
+45       Pd     15     20  0.19199660 8.477449e-01 1.0000000000           ns
+46       O2     -1      0 -2.89303592 3.815377e-03 0.0572306484           ns
+47       O2     -1      5 -1.89639197 5.790823e-02 0.7064848997           ns
+48       O2     -1     10 -1.92407652 5.434499e-02 0.7064848997           ns
+49       O2     -1     15 -1.03817079 2.991906e-01 1.0000000000           ns
+50       O2     -1     20 -0.63674475 5.242911e-01 1.0000000000           ns
+51       O2      0      5  0.99664395 3.189374e-01 1.0000000000           ns
+52       O2      0     10  0.96895940 3.325654e-01 1.0000000000           ns
+53       O2      0     15  1.85486514 6.361549e-02 0.7064848997           ns
+54       O2      0     20  2.25629118 2.405240e-02 0.3367336240           ns
+55       O2      5     10 -0.02768455 9.779137e-01 1.0000000000           ns
+56       O2      5     15  0.85822118 3.907703e-01 1.0000000000           ns
+57       O2      5     20  1.25964722 2.077967e-01 1.0000000000           ns
+58       O2     10     15  0.88590574 3.756683e-01 1.0000000000           ns
+59       O2     10     20  1.28733177 1.979787e-01 1.0000000000           ns
+60       O2     15     20  0.40142604 6.881065e-01 1.0000000000           ns
+61       FC     -1      0  4.38566663 1.156311e-05 0.0001734467          ***
+62       FC     -1      5  2.46693748 1.362741e-02 0.1771563938           ns
+63       FC     -1     10  2.34359061 1.909912e-02 0.2100903497           ns
+64       FC     -1     15  2.46693748 1.362741e-02 0.1771563938           ns
+65       FC     -1     20  3.05626143 2.241158e-03 0.0313762051            *
+66       FC      0      5 -1.91872915 5.501862e-02 0.4951675832           ns
+67       FC      0     10 -2.04207602 4.114399e-02 0.4114399073           ns
+68       FC      0     15 -1.91872915 5.501862e-02 0.4951675832           ns
+69       FC      0     20 -1.32940520 1.837143e-01 1.0000000000           ns
+70       FC      5     10 -0.12334687 9.018324e-01 1.0000000000           ns
+71       FC      5     15  0.00000000 1.000000e+00 1.0000000000           ns
+72       FC      5     20  0.58932395 5.556440e-01 1.0000000000           ns
+73       FC     10     15  0.12334687 9.018324e-01 1.0000000000           ns
+74       FC     10     20  0.71267083 4.760495e-01 1.0000000000           ns
+75       FC     15     20  0.58932395 5.556440e-01 1.0000000000           ns
+> 
+> cat("\n=== 7. WILCOXON PAREADO: reposo vs post-ejercicio ===\n")
+
+=== 7. WILCOXON PAREADO: reposo vs post-ejercicio ===
+> print(as.data.frame(wilcox_reposo_post))
+  Variable    V      p sig IC_inf IC_sup
+1     Temp  4.5 1.0000  ns   -0.7    0.6
+2       Ps  0.0 0.0355   *  -33.0  -12.5
+3       Pd 14.0 0.5282  ns   -5.0   13.0
+4       O2 15.0 0.0591  ns    3.0   13.0
+5       FC  0.0 0.0313   * -103.0  -28.0
+> 
+> cat("\n=== 8. RECUPERACION: t=0 vs t=5,10,15,20 (Bonferroni) ===\n")
+
+=== 8. RECUPERACION: t=0 vs t=5,10,15,20 (Bonferroni) ===
+> print(as.data.frame(wilcox_rec))
+   Variable t_comp    V      p  p_adj sig
+1      Temp      5  4.5 0.5862 1.0000  ns
+2      Temp     10  4.0 0.7893 1.0000  ns
+3      Temp     15  8.0 0.3613 1.0000  ns
+4      Temp     20  6.0 0.1814 0.7258  ns
+5        Ps      5 21.0 0.0313 0.1250  ns
+6        Ps     10 21.0 0.0313 0.1250  ns
+7        Ps     15 20.0 0.0625 0.2500  ns
+8        Ps     20 20.0 0.0585 0.2339  ns
+9        Pd      5  8.5 0.2693 1.0000  ns
+10       Pd     10 15.0 0.0591 0.2362  ns
+11       Pd     15 12.5 0.7518 1.0000  ns
+12       Pd     20 11.0 1.0000 1.0000  ns
+13       O2      5  1.5 0.1344 0.5377  ns
+14       O2     10  4.0 0.2188 0.8750  ns
+15       O2     15  0.0 0.0579 0.2316  ns
+16       O2     20  1.0 0.1056 0.4226  ns
+17       FC      5 21.0 0.0355 0.1421  ns
+18       FC     10 21.0 0.0355 0.1421  ns
+19       FC     15 21.0 0.0313 0.1250  ns
+20       FC     20 21.0 0.0355 0.1421  ns
+> 
+> cat("\n=== 9. MANN-WHITNEY POR SEXO ===\n")
+
+=== 9. MANN-WHITNEY POR SEXO ===
+> print(as.data.frame(mw_sexo))
+   Variable Tiempo   U      p sig
+1      Temp     -1 1.0 0.1573  ns
+2      Temp      0 7.0 0.3017  ns
+3      Temp      5 7.0 0.3687  ns
+4      Temp     10 5.0 1.0000  ns
+5      Temp     15 4.0 1.0000  ns
+6      Temp     20 3.0 0.6428  ns
+7        Ps     -1 7.0 0.4000  ns
+8        Ps      0 7.5 0.2683  ns
+9        Ps      5 7.0 0.4000  ns
+10       Ps     10 8.0 0.1840  ns
+11       Ps     15 7.0 0.4000  ns
+12       Ps     20 4.0 1.0000  ns
+13       Pd     -1 4.0 1.0000  ns
+14       Pd      0 4.0 1.0000  ns
+15       Pd      5 5.0 1.0000  ns
+16       Pd     10 7.0 0.4000  ns
+17       Pd     15 3.0 0.6428  ns
+18       Pd     20 4.0 1.0000  ns
+19       O2     -1 3.5 0.8137  ns
+20       O2      0 2.5 0.5066  ns
+21       O2      5 0.5 0.1212  ns
+22       O2     10 2.0 0.4000  ns
+23       O2     15 1.5 0.2683  ns
+24       O2     20 2.5 0.5066  ns
+25       FC     -1 9.0 0.1000  ns
+26       FC      0 5.0 1.0000  ns
+27       FC      5 7.0 0.4000  ns
+28       FC     10 9.0 0.1000  ns
+29       FC     15 7.0 0.4000  ns
+30       FC     20 7.5 0.2683  ns
+> 
+> cat("\n=== 10. CORRELACIONES SPEARMAN (todos los tiempos) ===\n")
+
+=== 10. CORRELACIONES SPEARMAN (todos los tiempos) ===
+> print(round(cor_todos, 3))
+       Temp     Ps    Pd     O2     FC
+Temp  1.000 -0.083 0.034 -0.031  0.106
+Ps   -0.083  1.000 0.487 -0.210  0.491
+Pd    0.034  0.487 1.000  0.210  0.061
+O2   -0.031 -0.210 0.210  1.000 -0.534
+FC    0.106  0.491 0.061 -0.534  1.000
+> 
+> cat("\n=== 10b. CORRELACIONES SPEARMAN (solo t=0) ===\n")
+
+=== 10b. CORRELACIONES SPEARMAN (solo t=0) ===
+> print(round(cor_t0, 3))
+       Temp     Ps     Pd     O2     FC
+Temp  1.000  0.000  0.169 -0.514  0.338
+Ps    0.000  1.000  0.406 -0.147 -0.551
+Pd    0.169  0.406  1.000 -0.464 -0.257
+O2   -0.514 -0.147 -0.464  1.000 -0.638
+FC    0.338 -0.551 -0.257 -0.638  1.000
+> 
+> cat("\n=== 10c. p-VALORES CORRELACIONES ===\n")
+
+=== 10c. p-VALORES CORRELACIONES ===
+> print(round(cor_pval, 4))
+       Temp     Ps     Pd     O2     FC
+Temp 0.0000 0.6289 0.8439 0.8556 0.5378
+Ps   0.6289 0.0000 0.0026 0.2181 0.0024
+Pd   0.8439 0.0026 0.0000 0.2190 0.7237
+O2   0.8556 0.2181 0.2190 0.0000 0.0008
+FC   0.5378 0.0024 0.7237 0.0008 0.0000
+> 
+> cat("\n=== 11. MAGNITUD DEL EFECTO (r de Wilcoxon) ===\n")
+
+=== 11. MAGNITUD DEL EFECTO (r de Wilcoxon) ===
+> print(as.data.frame(efecto))
+  Variable      Z     r magnitud
+1     Temp  0.000 0.000  trivial
+2       Ps -2.102 0.607   grande
+3       Pd -0.631 0.182  pequeno
+4       O2 -1.888 0.545   grande
+5       FC -2.097 0.605   grande
+> 
+> cat("\n--- Fin del analisis ---\n")
+
+--- Fin del analisis ---
+> 
